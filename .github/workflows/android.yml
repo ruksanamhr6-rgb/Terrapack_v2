@@ -32,6 +32,9 @@ jobs:
       - name: Extract TerraTrack V2 project
         run: unzip -o TerraTrack-v2.zip -d .
 
+      - name: Show Kotlin error context
+        run: nl -ba TerraTrack/app/src/main/java/app/terratrack/MapUi.kt | sed -n '82,94p'
+
       - name: Build debug APK
         run: gradle --no-daemon -p TerraTrack assembleDebug
 
