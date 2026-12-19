@@ -32,8 +32,19 @@ jobs:
       - name: Extract TerraTrack V2 project
         run: unzip -o TerraTrack-v2.zip -d .
 
-      - name: Show Kotlin error context
-        run: nl -ba TerraTrack/app/src/main/java/app/terratrack/MapUi.kt | sed -n '82,94p'
+      - name: Fix Kotlin numeric type
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("TerraTrack/app/src/main/java/app/terratrack/MapUi.kt")
+          source = p.read_text()
+          old = "val edge = g.destinationPoint(acc.toDouble().coerceAtLeast(1.0), 0f)"
+          new = "val edge = g.destinationPoint(acc.toDouble().coerceAtLeast(1.0), 0.0)"
+          if old not in source:
+              raise SystemExit("Expected Kotlin line not found; refusing to patch")
+          p.write_text(source.replace(old, new, 1))
+          PY
+
 
       - name: Build debug APK
         run: gradle --no-daemon -p TerraTrack assembleDebug
