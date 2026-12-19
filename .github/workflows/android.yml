@@ -32,19 +32,44 @@ jobs:
       - name: Extract TerraTrack V2 project
         run: unzip -o TerraTrack-v2.zip -d .
 
-      - name: Fix Kotlin numeric type
+      - name: Apply Kotlin compile fixes
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("TerraTrack/app/src/main/java/app/terratrack/MapUi.kt")
-          source = p.read_text()
-          old = "val edge = g.destinationPoint(acc.toDouble().coerceAtLeast(1.0), 0f)"
-          new = "val edge = g.destinationPoint(acc.toDouble().coerceAtLeast(1.0), 0.0)"
-          if old not in source:
-              raise SystemExit("Expected Kotlin line not found; refusing to patch")
-          p.write_text(source.replace(old, new, 1))
-          PY
 
+          root = Path("TerraTrack/app/src/main/java")
+          files = list(root.rglob("*.kt"))
+          if not files:
+              raise SystemExit("No Kotlin source files found after extraction")
+
+          replacements = {
+              "val edge = g.destinationPoint(acc.toDouble().coerceAtLeast(1.0), 0f)":
+              "val edge = g.destinationPoint(acc.toDouble().coerceAtLeast(1.0), 0.0)",
+              "setMode(": "changeMode(",
+              "setRate(": "changeRate(",
+          }
+
+          changed = []
+          for path in files:
+              source = path.read_text()
+              updated = source
+              for old, new in replacements.items():
+                  updated = updated.replace(old, new)
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+
+          nav = (root / "app/terratrack/Nav.kt")
+          voice = (root / "app/terratrack/Voice.kt")
+          if not nav.exists() or not voice.exists():
+              raise SystemExit("Expected Nav.kt or Voice.kt is missing")
+          if "fun changeMode(" not in nav.read_text():
+              raise SystemExit("Nav.setMode rename was not applied")
+          if "fun changeRate(" not in voice.read_text():
+              raise SystemExit("Voice.setRate rename was not applied")
+          print("Patched Kotlin files:")
+          print("\\n".join(changed))
+          PY
 
       - name: Build debug APK
         run: gradle --no-daemon -p TerraTrack assembleDebug
